@@ -11,7 +11,7 @@ import torch.nn.functional as nn_func
 
 from protgen.helpers.gru_constants import NUM_GRU_LAYERS, GRU_SIZE, GRU_DROPOUT
 
-class Gru(nn.Module):
+class GruRnn(nn.Module):
     def __init__(self, vocab_size, hidden_size=GRU_SIZE, num_layers=NUM_GRU_LAYERS):
         """Build the recurrent layer and vocabulary output projection."""
         super().__init__()

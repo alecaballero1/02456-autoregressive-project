@@ -21,7 +21,7 @@ from protgen.helpers.gru_constants import (
     SEED,
 )
 from protgen.data import IGNORE_INDEX, ProteinDataset
-from protgen.models.gru import Gru
+from protgen.models.rnn.gru import GruRnn
 from protgen.helpers.gru_evaluate import EvaluateGru
 
 
@@ -111,7 +111,7 @@ class TrainGru:
         )
 
         # Instantiate model
-        model = Gru(
+        model = GruRnn(
             vocab_size=train_data.vocab_size,
             hidden_size=self.gru_size,
             num_layers=self.num_gru_layers,

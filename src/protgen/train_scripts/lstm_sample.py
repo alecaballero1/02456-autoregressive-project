@@ -1,7 +1,7 @@
 import torch
 import csv
 from pathlib import Path
-from ..models.lstm_pytorch import LSTMRNN
+from ..models.rnn.lstm import LstmRnn
 from ..data.split_data import train_data
 from ..constants.lstm_constants import CSV_FILENAME, MODEL_NAME, MODEL_NB
 
@@ -17,7 +17,7 @@ sample_path.mkdir(parents=True, exist_ok=True)
 sample_path = sample_path / CSV_FILENAME
 
 # Recreate model using configuration of the saved state
-net = LSTMRNN(
+net = LstmRnn(
     n_in=model_state["vocabulary_size"],
     n_hid=model_state["hidden_size"],
     nb_layers=model_state["num_layers"],

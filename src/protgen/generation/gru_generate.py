@@ -13,7 +13,7 @@ from protgen.helpers.gru_constants import (
     TEMPERATURE,
     SEED,
 )
-from protgen.models.gru import Gru
+from protgen.models.rnn.gru import GruRnn
 
 class GenerateGru:
     def __init__(self, pt_file_name):
@@ -41,7 +41,7 @@ class GenerateGru:
         }
 
         # instantiate model from checkpoint & set to eval mode
-        model = Gru(
+        model = GruRnn(
             vocab_size=len(vocab),
             hidden_size=checkpoint["hidden_size"],
             num_layers=checkpoint["num_layers"],

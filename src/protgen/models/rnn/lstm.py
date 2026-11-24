@@ -4,13 +4,13 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from ..constants.lstm_constants import BOS_IDX, PAD_IDX, EOS_IDX
+from ...constants.lstm_constants import BOS_IDX, PAD_IDX, EOS_IDX
 import math
-from ..helpers.one_hot_encoding import one_hot_encode_sequence
+from ...helpers.one_hot_encoding import one_hot_encode_sequence
 
-class LSTMRNN(nn.Module):
+class LstmRnn(nn.Module):
     def __init__(self, n_in, n_hid,nb_layers,bias,vocab_size):
-        super(LSTMRNN, self).__init__()
+        super(LstmRnn, self).__init__()
 
         # Initializing vocab size
         self.vocab_size = vocab_size

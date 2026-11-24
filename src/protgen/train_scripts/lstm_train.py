@@ -2,18 +2,15 @@
 # Modifications have been made to complete the implementation. The file also contains code from Notebook '4.1 CNN Introduction'.ipynb,
 # which was provided as part of the course materials for Week 4.
 
-from ..models.lstm_pytorch import LSTMRNN
+from ..models.rnn.lstm import LstmRnn
 import torch.optim as optim
 from torch import nn
 from ..data.split_data import train_data, val_data, test_data
 from ..helpers.one_hot_encoding import one_hot_encode_sequence
 import torch
-from ..constants.lstm_constants import N_HID, NUM_EPOCHS, CSV_FILENAME, MODEL_NAME, MODEL_NB, NUM_LAYERS, MAX_EPOCHS_WITHOUT_IMPROVEMENT, MIN_IMPROVEMENT
-import matplotlib.pyplot as plt
-import numpy as np
+from ..constants.lstm_constants import N_HID, NUM_EPOCHS, MODEL_NAME, MODEL_NB, NUM_LAYERS, MAX_EPOCHS_WITHOUT_IMPROVEMENT, MIN_IMPROVEMENT
 from protgen.data import IGNORE_INDEX
 import time
-import csv
 from pathlib import Path
 
 # Asserting identical vocab size across datasets
@@ -27,7 +24,7 @@ best_validation_loss = float("inf")
 epochs_without_improvement = 0
 
 # Initialize a new network
-net = LSTMRNN(train_data.vocab_size, N_HID, NUM_LAYERS, True,train_data.vocab_size).to(device)
+net = LstmRnn(train_data.vocab_size, N_HID, NUM_LAYERS, True,train_data.vocab_size).to(device)
 
 # Define a loss function and optimizer for this problem
 criterion = nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX) # using `ignore_index` to make the padding free of loss as recommended in the introduction.ipynb notebook
