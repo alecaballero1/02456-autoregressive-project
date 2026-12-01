@@ -34,9 +34,7 @@ while read -r size layers rate epochs batch decay label_dropout dropout; do
     rate_label="${rate#0.}"
     echo "conditioned_gru_h${size}_l${layers}_r${rate_label}_e${epochs}_b${batch}_d${decay}_ld${label_dropout}_fe8_Dr${dropout}" >> results/classifier_free_models-trained.txt
 done <<'SETTINGS'
-300 4 0.001 70 64 0.0 0.1 0.0
-300 4 0.001 70 32 0.0 0.1 0.0
-200 4 0.001 70 64 0.0001 0.1 0.0
-300 4 0.001 70 64 0.0001 0.1 0.0
-300 3 0.001 70 64 0.0 0.1 0.0
+100 1 0.001 200 64 0.0 0.1 0.0
+50 1 0.0005 200 64 0.0 0.1 0.0
+50 1 0.001 200 64 0.0 0.2 0.0
 SETTINGS

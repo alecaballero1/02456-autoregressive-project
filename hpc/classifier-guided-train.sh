@@ -37,5 +37,7 @@ while read -r epochs batch_size learning_rate dropout; do
     rate_label="${learning_rate#0.}"
     echo "lstm_classifier_${generator%%_*}_r${rate_label}_e${epochs}_Dr${dropout}_b${batch_size}" >> results/classifier_guided_models-trained.txt
 done <<'SETTINGS'
-200 32 0.001 0.2
+200 32 0.0005 0.2
+200 32 0.001 0.3
+200 64 0.001 0.2
 SETTINGS
