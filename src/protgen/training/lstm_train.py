@@ -8,7 +8,16 @@ from torch import nn
 from ..data.split_data import train_data, val_data, test_data
 from ..helpers.one_hot_encoding import one_hot_encode_sequence
 import torch
-from ..constants.lstm_constants import N_HID, NUM_EPOCHS, MODEL_NAME, MODEL_NB, NUM_LAYERS, MAX_EPOCHS_WITHOUT_IMPROVEMENT, MIN_IMPROVEMENT
+from ..helpers.lstm_constants import (
+    N_HID, 
+    NUM_EPOCHS, 
+    MODEL_NAME, 
+    MODEL_NB, 
+    NUM_LAYERS, 
+    MAX_EPOCHS_WITHOUT_IMPROVEMENT, 
+    MIN_IMPROVEMENT, 
+    CHECKPOINT_DIR
+)
 from protgen.data import IGNORE_INDEX
 import time
 from pathlib import Path
@@ -16,8 +25,8 @@ from pathlib import Path
 # Asserting identical vocab size across datasets
 assert train_data.vocab_size == val_data.vocab_size == test_data.vocab_size
 
-# Ensure script is run on GPU rather than CPU
-device = torch.device("cuda")
+# Ensure script is run on GPU if available
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 # parameters for early stopping
 best_validation_loss = float("inf")
@@ -34,10 +43,8 @@ word_to_idx = train_data.vocab
 idx_to_word = {idx: token for token, idx in word_to_idx.items()}
 
 # Logic for saving best model
-src_path = Path(__file__).resolve().parents[2]
-model_path = src_path / "protgen" / "generated" / "lstm" / str(MODEL_NB)
-model_path.mkdir(parents=True, exist_ok=True)
-model_path = model_path / MODEL_NAME
+model_path = CHECKPOINT_DIR / f"{MODEL_NAME}.pt"
+model_path.parent.mkdir(parents=True, exist_ok=True)
 
 # Track loss
 training_loss, validation_loss = [], []
@@ -56,10 +63,8 @@ for i in range(NUM_EPOCHS):
     with torch.no_grad():
         for inputs, targets, labels, lengths in val_data:
             
-            # One-hot encode input and target sequence
+            # One-hot encode input & convert
             inputs_one_hot = one_hot_encode_sequence(inputs, val_data.vocab_size)
-            
-            # Convert input to tensor
             inputs_one_hot = inputs_one_hot.to(dtype=torch.float32, device=device).permute(2,0,1)
             
             # Convert target to tensor
@@ -117,7 +122,7 @@ for i in range(NUM_EPOCHS):
         best_validation_loss = average_val_loss
         epochs_without_improvement = 0
         # Save model
-        torch.save({"model": net.state_dict(), "criterion": criterion.state_dict(), "optimizer": optimizer.state_dict(), "train_loss": training_loss, "val_loss": validation_loss, "vocabulary": train_data.vocab, "vocabulary_size": train_data.vocab_size, "hidden_size": N_HID, "num_layers":NUM_LAYERS, "epoch": i+1, "best_validation_loss": best_validation_loss}, model_path)    
+        torch.save({"rnn_type": "lstm", "model": net.state_dict(), "criterion": criterion.state_dict(), "optimizer": optimizer.state_dict(), "train_loss": training_loss, "val_loss": validation_loss, "vocabulary": train_data.vocab, "vocabulary_size": train_data.vocab_size, "hidden_size": N_HID, "num_layers":NUM_LAYERS, "epoch": i+1, "best_validation_loss": best_validation_loss}, model_path)
         print(f"Epoch {i}, validation loss improved: {best_validation_loss:.4f}. New model has been saved.", flush=True)
     else:
         epochs_without_improvement += 1

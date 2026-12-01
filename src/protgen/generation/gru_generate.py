@@ -1,5 +1,8 @@
 """
 Class to sample protein sequences from a saved GRU model
+
+How to run: uv run python -m protgen.generation.gru_generate
+When prompted, enter the checkpoint filename from results/checkpoints/rnn without .pt
 """
 
 import csv
@@ -26,11 +29,12 @@ class GenerateGru:
         max_length = 127 # max length of proteins (just taken as the max lenght in the given data)
 
         torch.manual_seed(SEED)
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
         # load the checkpoint to generate from (.pt file)
         checkpoint = torch.load(
             self.pt_file_path,
-            map_location="cpu",
+            map_location=device,
             weights_only=True,
         )
 
@@ -45,7 +49,7 @@ class GenerateGru:
             vocab_size=len(vocab),
             hidden_size=checkpoint["hidden_size"],
             num_layers=checkpoint["num_layers"],
-        )
+        ).to(device)
         model.load_state_dict(checkpoint["model_state"])
         model.eval()
 
@@ -54,7 +58,7 @@ class GenerateGru:
         with torch.no_grad():
             # Generate proteins until we have an amount matching num_sequences
             for index in range(num_sequences):
-                token = torch.tensor([[vocab["<BOS>"]]])
+                token = torch.tensor([[vocab["<BOS>"]]], device=device)
                 hidden = None
                 residues = []
                 ended_with_eos = False
@@ -68,7 +72,7 @@ class GenerateGru:
                     scores[vocab["<PAD>"]] = -torch.inf
                     scores[vocab["<BOS>"]] = -torch.inf
 
-                    # Get the higest probability token
+                    # Probabilistic selection of token
                     probabilities = torch.softmax(scores, dim=-1)
                     token = torch.multinomial(
                         probabilities, num_samples=1

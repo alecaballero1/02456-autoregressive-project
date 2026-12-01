@@ -1,20 +1,22 @@
+"""
+How to run: uv run python -m protgen.generation.lstm_generate
+Set MODEL_NAME in protgen/helpers/lstm_constants.py without .pt
+"""
+
 import torch
 import csv
 from pathlib import Path
 from ..models.rnn.lstm import LstmRnn
 from ..data.split_data import train_data
-from ..constants.lstm_constants import CSV_FILENAME, MODEL_NAME, MODEL_NB
+from ..helpers.lstm_constants import CSV_FILENAME, MODEL_NAME, MODEL_NB, CHECKPOINT_DIR, SEQUENCE_DIR
 
-# Ensure script is run on GPU rather than CPU
-device = torch.device("cuda")
+# Ensure script is run on GPU if available
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-# current location is src/protgen/train_scripts, .parents[2] will provide path to src/
-src_path = Path(__file__).resolve().parents[2]
-model_path = src_path / "protgen" / "generated" / "lstm" / str(MODEL_NB) / MODEL_NAME
-model_state = torch.load(model_path, map_location=device, weights_only=False)
-sample_path = src_path.parent / "results" / "sequences" / str(MODEL_NB)
-sample_path.mkdir(parents=True, exist_ok=True)
-sample_path = sample_path / CSV_FILENAME
+model_path = CHECKPOINT_DIR / f"{MODEL_NAME}.pt"
+model_state = torch.load(model_path, map_location=device, weights_only=True)
+sample_path = SEQUENCE_DIR / CSV_FILENAME
+sample_path.parent.mkdir(parents=True, exist_ok=True)
 
 # Recreate model using configuration of the saved state
 net = LstmRnn(

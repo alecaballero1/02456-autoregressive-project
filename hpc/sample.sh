@@ -26,4 +26,4 @@ source "hpc/env.sh"   # uv on the PATH, caches off the home quota
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 
 # Your training command, e.g.:
-uv run python -m protgen.train_scripts.lstm_sample
+uv run python -m protgen.generation.lstm_generate

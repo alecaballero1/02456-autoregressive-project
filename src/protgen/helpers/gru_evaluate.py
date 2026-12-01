@@ -41,5 +41,5 @@ class EvaluateGru:
                 total_loss += loss_sum.item()
                 total_tokens += (targets != IGNORE_INDEX).sum().item()
 
-        # Average loss over all non-padding targets.
+        # Average loss over all non-padding targets
         return total_loss / total_tokens

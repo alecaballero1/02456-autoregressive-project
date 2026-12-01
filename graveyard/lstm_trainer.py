@@ -2,13 +2,13 @@
 # Modifications have been made to complete the implementation. The file also contains code from Notebook '4.1 CNN Introduction'.ipynb,
 # which was provided as part of the course materials for Week 4.
 
-from ..models.lstm_pytorch import LSTMRNN2
+from .lstm_class import LSTMRNN2
 import torch.optim as optim
 from torch import nn
-from ..data.split_data import train_data, val_data, test_data
-from ..helpers.one_hot_encoding import one_hot_encode_sequence
+from protgen.data.split_data import train_data, val_data, test_data
+from protgen.helpers.one_hot_encoding import one_hot_encode_sequence
 import torch
-from ..constants.lstm_constants import VOCAB_SIZE, N_IN, N_HID, NUM_EPOCHS
+from protgen.helpers.lstm_constants import N_IN, N_HID, NUM_EPOCHS
 import matplotlib.pyplot as plt
 import numpy as np
 from protgen.data import AA, FAMILIES, IGNORE_INDEX, special_tokens

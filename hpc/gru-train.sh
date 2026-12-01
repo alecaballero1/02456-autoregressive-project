@@ -26,17 +26,17 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 mkdir -p results
 : > results/gru_models-trained.txt
 
-while read -r size layers rate epochs batch decay; do
-    uv run python -m protgen.train_scripts.gru_train \
+while read -r size layers rate epochs batch decay dropout; do
+    uv run python -m protgen.training.gru_train \
         --epochs "$epochs" --num-gru-layers "$layers" --gru-size "$size" \
-        --learning-rate "$rate" --batch-size "$batch" --weight-decay "$decay"
+        --learning-rate "$rate" --batch-size "$batch" --weight-decay "$decay" --gru-dropout "$dropout"
 
     rate_label="${rate#0.}"
-    echo "gru_h${size}_l${layers}_r${rate_label}_e${epochs}_b${batch}_d${decay}" >> results/gru_models-trained.txt
+    echo "gru_h${size}_l${layers}_r${rate_label}_e${epochs}_b${batch}_d${decay}_Dr${dropout}" >> results/gru_models-trained.txt
 done <<'SETTINGS'
-300 4 0.001 70 64 0.0
-300 4 0.001 70 32 0.0
-200 4 0.001 70 64 0.0001
-300 4 0.001 70 64 0.0001
-300 3 0.001 70 64 0.0
+300 4 0.001 70 64 0.0 0.2
+300 4 0.001 70 32 0.0 0.2
+200 4 0.001 70 64 0.0001 0.2
+300 4 0.001 70 64 0.0001 0.2
+300 3 0.001 70 64 0.0 0.2
 SETTINGS

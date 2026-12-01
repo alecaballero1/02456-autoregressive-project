@@ -4,7 +4,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from ...constants.lstm_constants import BOS_IDX, PAD_IDX, EOS_IDX
+from ...helpers.lstm_constants import BOS_IDX, PAD_IDX, EOS_IDX
 import math
 from ...helpers.one_hot_encoding import one_hot_encode_sequence
 
@@ -42,7 +42,7 @@ class LstmRnn(nn.Module):
         num_steps:int=200,
         temperature: float=1.0
     ):
-        # retrives the device that the parameters are stored in (in this case GPU)
+        # retrives the device that the parameters are stored in
         device = next(self.parameters()).device
 
         # this variable is used to track which sequences have generated the EOS token

@@ -1,5 +1,5 @@
 """
-Train the GRU and save the checkpoint with the lowest validation loss
+Train the conditioned GRU and save the checkpoint with the lowest validation loss
 """
 
 import argparse
@@ -9,38 +9,45 @@ import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
 
-from protgen.helpers.gru_constants import (
+from protgen.helpers.conditioned_gru_constants import (
     CHECKPOINT_DIR,
     EPOCHS,
     BATCH_SIZE,
     GRU_SIZE,
+    GRU_DROPOUT,
     LEARNING_RATE,
     NUM_GRU_LAYERS,
     GRADIENT_CLIP_NORM,
     WEIGHT_DECAY,
     SEED,
+    LABEL_DROPOUT,
+    FAMILY_EMBEDDING_SIZE,
+    MAX_EPOCHS_WITHOUT_IMPROVEMENT,
+    MIN_IMPROVEMENT,
 )
 from protgen.data import IGNORE_INDEX, ProteinDataset
-from protgen.models.rnn.gru import GruRnn
-from protgen.helpers.gru_evaluate import EvaluateGru
+from protgen.models.classifier_free.conditioned_gru import ConditionedGru
+from protgen.helpers.conditioned_gru_evaluate import EvaluateConditionedGru
 
 
-class TrainGru:
-    def __init__(self, **args):
+class TrainConditionedGru:
+    def __init__(self, epochs, num_gru_layers, gru_size, learning_rate, batch_size, weight_decay, label_dropout, gru_dropout):
         """Apply training overrides and derive the run's output paths."""
         self.seed = SEED
-        self.epochs = args.get("epochs", EPOCHS)
-        self.num_gru_layers = args.get("num_gru_layers", NUM_GRU_LAYERS)
-        self.gru_size = args.get("gru_size", GRU_SIZE)
-        self.learning_rate = args.get("learning_rate", LEARNING_RATE)
-        self.batch_size = args.get("batch_size", BATCH_SIZE)
-        self.weight_decay = args.get("weight_decay", WEIGHT_DECAY)
+        self.epochs = epochs
+        self.num_gru_layers = num_gru_layers
+        self.gru_size = gru_size
+        self.learning_rate = learning_rate
+        self.batch_size = batch_size
+        self.weight_decay = weight_decay
+        self.label_dropout = label_dropout
+        self.gru_dropout = gru_dropout
 
         rate_label = f"{self.learning_rate:.10f}".removeprefix("0.").rstrip("0")
         self.run_name = (
-            f"gru_h{self.gru_size}_l{self.num_gru_layers}_"
+            f"conditioned_gru_h{self.gru_size}_l{self.num_gru_layers}_"
             f"r{rate_label}_e{self.epochs}_"
-            f"b{self.batch_size}_d{self.weight_decay}"
+            f"b{self.batch_size}_d{self.weight_decay}_ld{self.label_dropout}_fe{FAMILY_EMBEDDING_SIZE}_Dr{self.gru_dropout}"
         )
         self.checkpoint_path = CHECKPOINT_DIR / f"{self.run_name}.pt"
         self.history_path = CHECKPOINT_DIR / f"{self.run_name}_history.csv"
@@ -52,13 +59,16 @@ class TrainGru:
         total_loss = 0.0
         total_tokens = 0
 
-        for tokens, targets, _, _ in loader:
+        for tokens, targets, labels, _ in loader:
             tokens = tokens.to(device)
             targets = targets.to(device)
+            labels = labels.to(device)
+            # Drop the family label for some training sequences
+            labels[torch.rand(labels.shape, device=device) < self.label_dropout] = model.no_family_index
 
             optimizer.zero_grad()
 
-            logits, _ = model(tokens)
+            logits, _ = model(tokens, labels)
 
             # Flatten batch and sequence dimensions
             loss_sum = loss_function(
@@ -111,10 +121,13 @@ class TrainGru:
         )
 
         # Instantiate model
-        model = GruRnn(
+        model = ConditionedGru(
             vocab_size=train_data.vocab_size,
             hidden_size=self.gru_size,
             num_layers=self.num_gru_layers,
+            num_families=len(train_data.fam_to_idx),
+            family_embedding_size=FAMILY_EMBEDDING_SIZE,
+            dropout=self.gru_dropout,
         ).to(device)
 
         # A quick scan of a few research paper abstracts suggested RSMprop performed well as GRU optmizer
@@ -131,12 +144,14 @@ class TrainGru:
         )
         
         # instantiate evaluator class used to evaluate gru
-        evaluator = EvaluateGru(model, loss_function, device)
+        evaluator = EvaluateConditionedGru(model, loss_function, device)
 
         # create and open files to save training output
         CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
 
         best_val_loss = float("inf")
+        epochs_without_improvement = 0
+        training_loss, validation_loss = [], []
 
         print(f"Training on {device}", flush=True)
 
@@ -159,6 +174,8 @@ class TrainGru:
 
                 # calculate loss on validation data 
                 val_loss = evaluator.evaluate(val_loader)
+                training_loss.append(train_loss)
+                validation_loss.append(val_loss)
 
                 # write row in history
                 writer.writerow([epoch, train_loss, val_loss])
@@ -171,8 +188,9 @@ class TrainGru:
                 )
 
                 # save model if this epoch has performed better than the previous best, based on validation loss
-                if val_loss < best_val_loss:
+                if val_loss < best_val_loss - MIN_IMPROVEMENT:
                     best_val_loss = val_loss
+                    epochs_without_improvement = 0
 
                     torch.save({
                         "model_state": model.state_dict(),
@@ -189,7 +207,16 @@ class TrainGru:
                         "batch_size": self.batch_size,
                         "optimizer": "RMSprop",
                         "seed": self.seed,
+                        "families": train_data.fam_to_idx,
+                        "family_embedding_size": model.family_embedding.embedding_dim,
+                        "label_dropout": self.label_dropout,
                     }, self.checkpoint_path)
+                else:
+                    epochs_without_improvement += 1
+
+                if epochs_without_improvement >= MAX_EPOCHS_WITHOUT_IMPROVEMENT:
+                    print(f"Early stopping at epoch {epoch}. Best validation loss: {best_val_loss:.4f}", flush=True)
+                    break
 
         # load best checkpoint and print training results
         checkpoint = torch.load(
@@ -206,18 +233,34 @@ class TrainGru:
             f"with validation loss: {checkpoint['val_loss']:.4f}"
         )
 
+        self.plot_losses(training_loss, validation_loss)
         return model
+
+    def plot_losses(self, training_loss, validation_loss):
+        import matplotlib.pyplot as plt
+
+        # Plot training and validation loss
+        epoch = range(1, len(training_loss) + 1)
+        plt.figure()
+        plt.plot(epoch, training_loss, 'r', label='Training loss')
+        plt.plot(epoch, validation_loss, 'b', label='Validation loss')
+        plt.legend()
+        plt.xlabel('Epoch'), plt.ylabel('NLL')
+        plt.savefig(self.checkpoint_path.with_name(f"{self.checkpoint_path.stem}_loss.png"))
+        plt.show()
 
 
 if __name__ == "__main__":
     # add arguments for easier override of parameter contants (made it easier to train different models to compare)
-    parser = argparse.ArgumentParser(description="Train a GRU protein sequence model.")
-    parser.add_argument("--epochs", type=int, default=argparse.SUPPRESS)
-    parser.add_argument("--num-gru-layers", type=int, default=argparse.SUPPRESS)
-    parser.add_argument("--gru-size", type=int, default=argparse.SUPPRESS)
-    parser.add_argument("--learning-rate", type=float, default=argparse.SUPPRESS)
-    parser.add_argument("--batch-size", type=int, default=argparse.SUPPRESS)
-    parser.add_argument("--weight-decay", type=float, default=argparse.SUPPRESS)
+    parser = argparse.ArgumentParser(description="Train a conditioned GRU protein sequence model")
+    parser.add_argument("--epochs", type=int, default=EPOCHS)
+    parser.add_argument("--num-gru-layers", type=int, default=NUM_GRU_LAYERS)
+    parser.add_argument("--gru-size", type=int, default=GRU_SIZE)
+    parser.add_argument("--learning-rate", type=float, default=LEARNING_RATE)
+    parser.add_argument("--batch-size", type=int, default=BATCH_SIZE)
+    parser.add_argument("--weight-decay", type=float, default=WEIGHT_DECAY)
+    parser.add_argument("--label-dropout", type=float, default=LABEL_DROPOUT)
+    parser.add_argument("--gru-dropout", type=float, default=GRU_DROPOUT)
     args = parser.parse_args()
 
-    model = TrainGru(**vars(args)).train()
+    model = TrainConditionedGru(**vars(args)).train()
