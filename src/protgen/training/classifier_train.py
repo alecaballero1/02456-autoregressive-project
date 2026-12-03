@@ -48,7 +48,6 @@ class TrainClassifier:
             # One-hot encode input
             inputs_one_hot = nn.functional.one_hot(inputs.to(device), train_loader.dataset.vocab_size).float()
 
-            # Convert target to tensor
             # Label residue prefixes and EOS ignore BOS and padding
             targets_ = torch.full_like(inputs, IGNORE_INDEX, device=device)
             positions = torch.arange(inputs.shape[1], device=device)
@@ -113,7 +112,7 @@ class TrainClassifier:
             parameter.requires_grad = False
 
         # Define a loss function and optimizer for this problem
-        loss_function = nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX, reduction="none")
+        loss_function = nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX, reduction="none") # using `ignore_index` to make the padding free of loss as recommended in the introduction.ipynb notebook
         optimizer = optim.Adam(classifier.parameters(), lr=self.learning_rate)
 
         evaluator = EvaluateClassifier(classifier, loss_function, device)

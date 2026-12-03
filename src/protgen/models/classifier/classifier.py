@@ -1,5 +1,5 @@
 """
-Classifier class based on either GRU or LSTM (use rnn_type to set).  For project we ended up using GRU
+Classifier class based on either GRU or LSTM (use rnn_type to set). For project we ended up using GRU
 """
 import torch
 import torch.nn as nn

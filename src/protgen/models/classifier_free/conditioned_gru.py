@@ -1,8 +1,7 @@
 """
 Conditioned GRU next token model
 
-Takes inspiration from course notebook exercises
-Other sources:
+Takes inspiration from course notebook exercises as well as:
 - https://docs.pytorch.org/docs/2.15/generated/torch.nn.GRU.html
 """
 

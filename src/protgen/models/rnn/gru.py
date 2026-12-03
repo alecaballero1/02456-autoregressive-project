@@ -1,9 +1,9 @@
 """
 GRU next-token model 
 
-Takes inspiration from course notebook exercises
-Other sources:
+Takes inspiration from course notebook exercises as well as:
 - https://docs.pytorch.org/docs/2.15/generated/torch.nn.GRU.html
+- https://doi.org/10.1109/CBMS52027.2021.00067
 """
 
 from torch import nn
