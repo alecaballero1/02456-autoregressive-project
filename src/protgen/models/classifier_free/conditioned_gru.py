@@ -10,21 +10,20 @@ import torch
 from torch import nn
 import torch.nn.functional as nn_func
 
-from protgen.helpers.conditioned_gru_constants import NUM_GRU_LAYERS, GRU_SIZE, GRU_DROPOUT, FAMILY_EMBEDDING_SIZE
+from protgen.helpers.conditioned_gru_constants import NUM_GRU_LAYERS, GRU_SIZE, GRU_DROPOUT
 
 class ConditionedGru(nn.Module):
     def __init__(self, vocab_size, hidden_size=GRU_SIZE, num_layers=NUM_GRU_LAYERS,
-                 num_families=3, family_embedding_size=FAMILY_EMBEDDING_SIZE, dropout=GRU_DROPOUT):
+                 dropout=GRU_DROPOUT):
         """Build the recurrent layer and vocabulary output projection."""
         super().__init__()
 
+        self.num_families = 3
         self.vocab_size = vocab_size
-        self.no_family_index = num_families
-        self.family_embedding = nn.Embedding(num_families + 1, family_embedding_size)
 
         # create hidden layers
         self.rnn_layer = nn.GRU(
-            input_size=vocab_size + family_embedding_size,
+            input_size=vocab_size + self.num_families + 1,
             hidden_size=hidden_size,
             num_layers=num_layers,
             dropout=dropout,
@@ -39,8 +38,9 @@ class ConditionedGru(nn.Module):
         """Return next-token logits and the updated hidden state."""
         # Encode token IDs as one-hot vectors
         inputs = nn_func.one_hot(tokens, num_classes=self.vocab_size).float()
+        
         # Add family information to each token
-        family_inputs = self.family_embedding(labels).unsqueeze(1)
+        family_inputs = nn_func.one_hot(labels, num_classes=self.num_families + 1).float().unsqueeze(1)
         family_inputs = family_inputs.expand(-1, tokens.shape[1], -1)
         inputs = torch.cat([inputs, family_inputs], dim=-1)
 

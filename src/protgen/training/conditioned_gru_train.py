@@ -21,7 +21,6 @@ from protgen.helpers.conditioned_gru_constants import (
     WEIGHT_DECAY,
     SEED,
     LABEL_DROPOUT,
-    FAMILY_EMBEDDING_SIZE,
     MAX_EPOCHS_WITHOUT_IMPROVEMENT,
     MIN_IMPROVEMENT,
 )
@@ -47,7 +46,7 @@ class TrainConditionedGru:
         self.run_name = (
             f"conditioned_gru_h{self.gru_size}_l{self.num_gru_layers}_"
             f"r{rate_label}_e{self.epochs}_"
-            f"b{self.batch_size}_d{self.weight_decay}_ld{self.label_dropout}_fe{FAMILY_EMBEDDING_SIZE}_Dr{self.gru_dropout}"
+            f"b{self.batch_size}_d{self.weight_decay}_ld{self.label_dropout}_Dr{self.gru_dropout}"
         )
         self.checkpoint_path = CHECKPOINT_DIR / f"{self.run_name}.pt"
         self.history_path = CHECKPOINT_DIR / f"{self.run_name}_history.csv"
@@ -64,7 +63,7 @@ class TrainConditionedGru:
             targets = targets.to(device)
             labels = labels.to(device)
             # Drop the family label for some training sequences
-            labels[torch.rand(labels.shape, device=device) < self.label_dropout] = model.no_family_index
+            labels[torch.rand(labels.shape, device=device) < self.label_dropout] = model.num_families
 
             optimizer.zero_grad()
 
@@ -125,12 +124,9 @@ class TrainConditionedGru:
             vocab_size=train_data.vocab_size,
             hidden_size=self.gru_size,
             num_layers=self.num_gru_layers,
-            num_families=len(train_data.fam_to_idx),
-            family_embedding_size=FAMILY_EMBEDDING_SIZE,
             dropout=self.gru_dropout,
         ).to(device)
 
-        # A quick scan of a few research paper abstracts suggested RSMprop performed well as GRU optmizer
         optimizer = optim.RMSprop(
             model.parameters(),
             lr=self.learning_rate,
@@ -208,7 +204,7 @@ class TrainConditionedGru:
                         "optimizer": "RMSprop",
                         "seed": self.seed,
                         "families": train_data.fam_to_idx,
-                        "family_embedding_size": model.family_embedding.embedding_dim,
+                        "family_encoding": "one_hot",
                         "label_dropout": self.label_dropout,
                     }, self.checkpoint_path)
                 else:

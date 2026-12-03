@@ -26,7 +26,7 @@ class GenerateGru:
     def generate(self):
         """Sample sequences until EOS or the length limit and save them to CSV"""
         num_sequences = 256 # number of protiens to generate
-        max_length = 127 # max length of proteins (just taken as the max lenght in the given data)
+        max_length = 500
 
         torch.manual_seed(SEED)
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

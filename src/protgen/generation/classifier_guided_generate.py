@@ -24,16 +24,14 @@ from protgen.helpers.classifier_constants import GUIDANCE_STRENGTH
 
 class GenerateClassifierGuided:
     def __init__(self, target_family, classifier, guidance_strength=GUIDANCE_STRENGTH):
-        # self.classifier_checkpoint = CLASSIFIER_CHECKPOINT_DIR / "lstm_classifier_h128_l2_r001_e200_Dr0.2.pt"
         self.classifier_checkpoint = CLASSIFIER_CHECKPOINT_DIR / f"{classifier}.pt"
-        # self.output_path = SEQUENCE_DIR / f"{self.generator_checkpoint.stem}.csv"
         self.target_family = target_family
         self.guidance_strength = guidance_strength
     
     def generate(self):
         """Sample sequences until EOS or the length limit and save them to CSV"""
         num_sequences = 256 # number of protiens to generate
-        max_length = 127 # max length of proteins (just taken as the max lenght in the given data)
+        max_length = 500
 
         torch.manual_seed(SEED)
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -115,19 +113,19 @@ class GenerateClassifierGuided:
                     scores[vocab["<PAD>"]] = -torch.inf
                     scores[vocab["<BOS>"]] = -torch.inf
 
-                    # Get probabilities and get token
-                    probabilities = torch.softmax(scores, dim=-1)
-                    classifier_probabilities = torch.zeros_like(probabilities)
+                    # Combine generator and classifier predictions in log space
+                    log_probabilities = torch.log_softmax(scores, dim=-1)
+                    classifier_log_probabilities = torch.zeros_like(log_probabilities)
                     for candidate in range(len(vocab)):
                         if candidate in (vocab["<PAD>"], vocab["<BOS>"]):
                             continue
                         extension = torch.cat([prefix, torch.tensor([[candidate]], device=device)], dim=1)
                         inputs = torch.nn.functional.one_hot(extension, num_classes=len(vocab)).float()
                         family_scores = classifier(inputs)[-1]
-                        classifier_probabilities[candidate] = torch.softmax(family_scores, dim=-1)[family_id]
-                    # probabilities = probabilities + classifier_probabilities
-                    probabilities = probabilities * classifier_probabilities.pow(self.guidance_strength)
-                    probabilities = probabilities / probabilities.sum()
+                        classifier_log_probabilities[candidate] = torch.log_softmax(family_scores, dim=-1)[family_id]
+                    probabilities = torch.softmax(
+                        log_probabilities + self.guidance_strength * classifier_log_probabilities, dim=-1
+                    )
 
                     token = torch.multinomial(
                         probabilities, num_samples=1

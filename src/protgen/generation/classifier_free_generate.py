@@ -29,7 +29,7 @@ class GenerateClassifierFree:
     def generate(self):
         """Sample sequences until EOS or the length limit and save them to CSV"""
         num_sequences = 256 # number of protiens to generate
-        max_length = 127 # max length of proteins (just taken as the max lenght in the given data)
+        max_length = 500
 
         torch.manual_seed(SEED)
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -53,13 +53,11 @@ class GenerateClassifierFree:
             vocab_size=len(vocab),
             hidden_size=checkpoint["hidden_size"],
             num_layers=checkpoint["num_layers"],
-            num_families=len(checkpoint["families"]),
-            family_embedding_size=checkpoint["family_embedding_size"],
         ).to(device)
         model.load_state_dict(checkpoint["model_state"])
         model.eval()
         labels = torch.tensor([checkpoint["families"][self.target_family]], device=device)
-        unconditional_labels = torch.full_like(labels, model.no_family_index)
+        unconditional_labels = torch.full_like(labels, model.num_families)
 
         rows = []
 
