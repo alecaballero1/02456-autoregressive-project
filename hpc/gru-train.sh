@@ -1,12 +1,12 @@
 #!/bin/sh
 #BSUB -q gpuv100
-#BSUB -J train
+#BSUB -J gru-train
 #BSUB -n 4
 #BSUB -gpu "num=1:mode=exclusive_process"
 #BSUB -W 3:00
 #BSUB -R "rusage[mem=8GB]"
-#BSUB -o hpc/logs/train.out
-#BSUB -e hpc/logs/train.err
+#BSUB -o hpc/logs/gru-train.out
+#BSUB -e hpc/logs/gru-train.err
 
 # Submit your training run to a GPU queue:   bsub < hpc/train.sh
 #
@@ -34,7 +34,5 @@ while read -r size layers rate epochs batch decay dropout; do
     rate_label="${rate#0.}"
     echo "gru_h${size}_l${layers}_r${rate_label}_e${epochs}_b${batch}_d${decay}_Dr${dropout}" >> results/gru_models-trained.txt
 done <<'SETTINGS'
-100 2 0.0005 200 32 0.0001 0.2
-200 2 0.001 200 32 0.0001 0.2
-100 2 0.001 200 32 0.0001 0.3
+300 4 0.0005 200 32 0.0001 0.3
 SETTINGS

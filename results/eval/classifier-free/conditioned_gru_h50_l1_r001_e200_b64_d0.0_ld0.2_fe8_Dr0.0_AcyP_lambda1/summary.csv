@@ -1,0 +1,2 @@
+setting,n,frac_valid,frac_unique,nearest_identity_median,mean_plddt
+conditioned_gru_h50_l1_r001_e200_b64_d0.0_ld0.2_fe8_Dr0.0_AcyP_lambda1,256.0,1.0,1.0,0.44220647773279353,74.15380548685789

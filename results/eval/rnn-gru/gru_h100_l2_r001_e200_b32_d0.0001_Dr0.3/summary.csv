@@ -1,0 +1,2 @@
+setting,n,frac_valid,frac_unique,nearest_identity_median,mean_plddt
+gru_h100_l2_r001_e200_b32_d0.0001_Dr0.3,256.0,1.0,1.0,0.48989795918367346,78.04148830473423

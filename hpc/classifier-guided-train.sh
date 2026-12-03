@@ -23,7 +23,7 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 # Your training command, e.g.:
 # uv run python train.py
 
-generator=gru_h50_l1_r001_e60_2611131051
+generator=gru_h200_l2_r001_e200_b32_d0.0001_Dr0.3
 
 mkdir -p results
 : > results/classifier_guided_models-trained.txt
@@ -37,7 +37,7 @@ while read -r epochs batch_size learning_rate dropout; do
     rate_label="${learning_rate#0.}"
     echo "lstm_classifier_${generator%%_*}_r${rate_label}_e${epochs}_Dr${dropout}_b${batch_size}" >> results/classifier_guided_models-trained.txt
 done <<'SETTINGS'
-200 32 0.0005 0.2
 200 32 0.001 0.3
-200 64 0.001 0.2
+200 32 0.0005 0.2
+200 32 0.001 0.2
 SETTINGS
