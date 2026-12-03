@@ -23,7 +23,7 @@
 set -e
 source hpc/env.sh
 
-family=HU # "AcyP", "HPr", "HU"
+family=AcyP # "AcyP", "HPr", "HU"
 guidance_strength=1
 lambda_label=$(printf '%g' "$guidance_strength")
 

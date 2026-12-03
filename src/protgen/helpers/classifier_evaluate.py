@@ -1,73 +1,90 @@
-"""Evaluate the LSTM classifier"""
+"""Evaluate classifier loss and prefix accuracy"""
 
-import numpy as np
+import argparse
+
 import torch
+from torch.utils.data import DataLoader
 
-from protgen.data import IGNORE_INDEX
-from protgen.helpers.one_hot_encoding import one_hot_encode_sequence
+from protgen.data import IGNORE_INDEX, ProteinDataset
+from protgen.helpers.classifier_constants import BATCH_SIZE
+from protgen.models.classifier.classifier import Classifier
 
 
 class EvaluateClassifier:
-    def __init__(self, model, loss_function):
-        """Store the model and loss used for validation"""
+    def __init__(self, model, loss_function, device):
         self.model = model
         self.loss_function = loss_function
+        self.device = device
 
-    def evaluate(self, val_data):
-        epoch_validation_loss = 0
+    def evaluate(self, loader, percentages=None):
+        # Disable dropout and reset evaluation totals.
         self.model.eval()
-        device = next(self.model.parameters()).device
+        total_loss = 0.0
+        total_sequences = 0
+        correct = dict.fromkeys(percentages or (), 0)
 
-        # For each sentence in validation set
         with torch.no_grad():
-            for inputs, targets, labels, lengths in val_data:
+            for tokens, _, labels, lengths in loader:
+                # Move the batch to the device and one-hot encode the tokens.
+                tokens = tokens.to(self.device)
+                labels = labels.to(self.device)
+                lengths = lengths.to(self.device)
+                inputs = torch.nn.functional.one_hot(tokens, loader.dataset.vocab_size).float()
 
-                # One-hot encode input and target sequence
-                inputs_one_hot = one_hot_encode_sequence(inputs, val_data.vocab_size)
+                # Assign the family label to each prefix, including EOS but excluding BOS and padding.
+                targets = torch.full_like(tokens, IGNORE_INDEX)
+                positions = torch.arange(tokens.shape[1], device=self.device)
+                valid = (positions > 0) & (positions < lengths.unsqueeze(1) + 2)
+                targets[valid] = labels.unsqueeze(1).expand_as(targets)[valid]
 
-                # Convert input & target to tensor
-                inputs_one_hot = torch.as_tensor(inputs_one_hot, dtype=torch.float32, device=device).permute(2,0,1)
-                targets_ = torch.full_like(inputs, IGNORE_INDEX, device=device)
-                targets_[1:lengths + 2] = labels.to(device)
-                # print(f'Expected: {targets_.item()}')
+                # Average prefix losses within each sequence, then sum across the batch.
+                logits = self.model(inputs)
+                losses = self.loss_function(logits, targets.reshape(-1)).reshape_as(targets)
+                total_loss += (losses.sum(dim=1) / valid.sum(dim=1)).sum().item()
+                total_sequences += tokens.shape[0]
 
-                # Forward pass
-                outputs = self.model(inputs_one_hot)
-                # print(f'Predicted: {(np.argmax(outputs))}')
+                if percentages is not None:
+                    # Check predictions after the requested fraction of residues, rounded up.
+                    predictions = logits.reshape(*tokens.shape, -1).argmax(dim=-1)
+                    rows = torch.arange(tokens.shape[0], device=self.device)
+                    for percentage in correct:
+                        prefix_positions = (lengths * percentage + 99) // 100
+                        correct[percentage] += (predictions[rows, prefix_positions] == labels).sum().item()
 
-                # Compute & update loss
-                loss = self.loss_function(outputs, targets_).sum() / (targets_ != IGNORE_INDEX).sum()
-                epoch_validation_loss += loss.item()
+        # Return mean sequence loss, plus prefix accuracies when requested.
+        loss = total_loss / total_sequences
+        if percentages is not None:
+            accuracies = {percentage: count / total_sequences for percentage, count in correct.items()}
+            return loss, accuracies
+        return loss
 
-        return epoch_validation_loss / len(val_data)
 
-    def evaluate_example(self, test_data):
-        device = next(self.model.parameters()).device
-        families = test_data.fam_to_idx
-        idx_to_family = {idx: token for token, idx in families.items()}
+if __name__ == "__main__":
+    # Call evaluator on test set - used for the percentage evaluation that's required. 
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--classifier", required=True)
+    parser.add_argument("--percentages", type=int, nargs="+", default=[10, 25, 50, 75, 100])
+    args = parser.parse_args()
 
-        # Get first sentence in test set
-        inputs, targets, labels, lengths = test_data[0]
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    state = torch.load(args.classifier, map_location=device, weights_only=True)
+    model = Classifier(
+        n_in=state["vocabulary_size"],
+        n_hid=state["hidden_size"],
+        nb_layers=state["num_layers"],
+        bias=True,
+        families=len(state["families"]),
+        dropout=state["dropout"],
+        rnn_type=state["rnn_type"],
+    ).to(device)
+    model.load_state_dict(state["model"])
 
-        # One-hot encode input and target sequence
-        inputs_one_hot = one_hot_encode_sequence(inputs, test_data.vocab_size)
+    test_data = ProteinDataset("data/test.csv")
+    loader = DataLoader(test_data, batch_size=BATCH_SIZE, shuffle=False)
+    loss_function = torch.nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX, reduction="none")
+    evaluator = EvaluateClassifier(model, loss_function, device)
+    loss, accuracies = evaluator.evaluate(loader, args.percentages)
 
-        # Convert input to tensor
-        inputs_one_hot = torch.as_tensor(inputs_one_hot, dtype=torch.float32, device=device).permute(2,0,1)
-
-        # Convert target to tensor (not used currently, uncomment if used in the future)
-        # targets_ = torch.tensor(targets, dtype=tensor.long, device=device)
-
-        # Forward pass
-        self.model.eval()
-        with torch.no_grad():
-            outputs = self.model(inputs_one_hot).cpu().numpy()
-
-        print('\nInput sequence:')
-        print(inputs)
-
-        print('\nTarget class:')
-        print(idx_to_family[labels.item()])
-
-        print('\nPredicted class:') 
-        print([idx_to_family[np.argmax(output)] for output in outputs])
+    print(f"Test loss: {loss:.4f}")
+    for percentage, accuracy in accuracies.items():
+        print(f"{percentage}% residues: accuracy = {accuracy:.4f}")

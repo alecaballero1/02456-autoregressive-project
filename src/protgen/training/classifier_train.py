@@ -32,7 +32,7 @@ class TrainClassifier:
         self.generator_state = torch.load(self.generator_checkpoint, map_location="cpu", weights_only=True)
         rate_label = f"{self.learning_rate:.10f}".removeprefix("0.").rstrip("0")
         self.run_name = (
-            f"lstm_classifier_{self.generator_state['rnn_type']}_"
+            f"classifier_{self.generator_state['rnn_type']}_"
             f"r{rate_label}_e{self.epochs}_Dr{self.dropout}_b{self.batch_size}"
         )
         self.checkpoint_path = CHECKPOINT_DIR / f"{self.run_name}.pt"
@@ -46,16 +46,11 @@ class TrainClassifier:
         for inputs, targets, labels, lengths in train_loader:
 
             # One-hot encode input
-            # inputs_one_hot = one_hot_encode_sequence(inputs, train_loader.dataset.vocab_size)
             inputs_one_hot = nn.functional.one_hot(inputs.to(device), train_loader.dataset.vocab_size).float()
-
-            # Convert input to tensor
-            # inputs_one_hot = torch.as_tensor(inputs_one_hot, dtype=torch.float32, device=device).permute(2,0,1)
 
             # Convert target to tensor
             # Label residue prefixes and EOS ignore BOS and padding
             targets_ = torch.full_like(inputs, IGNORE_INDEX, device=device)
-            # targets_[1:lengths + 2] = labels.to(device)
             positions = torch.arange(inputs.shape[1], device=device)
             valid = (positions > 0) & (positions < lengths.to(device).unsqueeze(1) + 2)
             targets_[valid] = labels.to(device).unsqueeze(1).expand_as(targets_)[valid]
@@ -64,7 +59,6 @@ class TrainClassifier:
             outputs = classifier(inputs_one_hot)
 
             # Compute loss
-            # loss = loss_function(outputs, targets_)
             losses = loss_function(outputs, targets_.reshape(-1)).reshape_as(targets_)
             loss = (losses.sum(dim=1) / valid.sum(dim=1)).mean()
 
@@ -86,7 +80,7 @@ class TrainClassifier:
         train_data = ProteinDataset(self.data_dir / "train.csv")
         train_loader = DataLoader(train_data, batch_size=self.batch_size)
         val_data = ProteinDataset(self.data_dir / "val.csv")
-        test_data = ProteinDataset(self.data_dir / "test.csv")
+        val_loader = DataLoader(val_data, batch_size=self.batch_size, shuffle=False)
 
         # This code was taken from Notebook ‘5.1 Recurrent Neural Networks’, which was provided as part of the course materials for Week 5. 
         # Modifications have been made to complete the implementation. The file also contains code from Notebook '4.1 CNN Introduction'.ipynb,
@@ -97,7 +91,6 @@ class TrainClassifier:
         print(f"Training on {device}", flush=True)
 
         # Initialize a new network
-        # model = Classifier(n_in= train_data.vocab_size, n_hid=N_HID, nb_layers=NUM_LAYERS, bias=True, families=3, dropout=DROPOUT).to(device)
         generator_state = self.generator_state
         rnn_type = generator_state["rnn_type"]
         if rnn_type == "gru":
@@ -120,11 +113,10 @@ class TrainClassifier:
             parameter.requires_grad = False
 
         # Define a loss function and optimizer for this problem
-        # loss_function = nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX) # using `ignore_index` to make the padding free of loss as recommended in the introduction.ipynb notebook
         loss_function = nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX, reduction="none")
         optimizer = optim.Adam(classifier.parameters(), lr=self.learning_rate)
 
-        evaluator = EvaluateClassifier(classifier, loss_function)
+        evaluator = EvaluateClassifier(classifier, loss_function, device)
         training_loss, validation_loss = [], []
         self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         best_val_loss = float("inf")
@@ -134,13 +126,12 @@ class TrainClassifier:
             epoch_start = time.time()
 
             training_loss.append(self.train_epoch(classifier, train_loader, loss_function, optimizer))
-            val_loss = evaluator.evaluate(val_data)
+            val_loss = evaluator.evaluate(val_loader)
             validation_loss.append(val_loss)
 
             if val_loss < best_val_loss - MIN_IMPROVEMENT:
                 best_val_loss = val_loss
                 epochs_without_improvement = 0
-                # torch.save({"model": model.state_dict(), "criterion": loss_function.state_dict(), "optimizer": optimizer.state_dict(), "train_loss": training_loss, "val_loss": validation_loss, "vocabulary": train_data.vocab, "vocabulary_size": train_data.vocab_size, "hidden_size": N_HID, "num_layers": model.lstm.num_layers, "families": train_data.fam_to_idx, "learning_rate": LEARNING_RATE, "num_epochs": NUM_EPOCHS, "dropout": DROPOUT, "best_epoch": i + 1}, self.checkpoint_path)
                 torch.save({"model": classifier.state_dict(), "criterion": loss_function.state_dict(), "optimizer": optimizer.state_dict(), "train_loss": training_loss, "val_loss": validation_loss, "vocabulary": train_data.vocab, "vocabulary_size": train_data.vocab_size, "hidden_size": classifier.rnn.hidden_size, "num_layers": classifier.rnn.num_layers, "families": train_data.fam_to_idx, "learning_rate": self.learning_rate, "num_epochs": self.epochs, "dropout": self.dropout, "best_epoch": i + 1, "rnn_type": rnn_type, "generator_checkpoint": self.generator_checkpoint.name}, self.checkpoint_path)
 
             else:
@@ -156,7 +147,6 @@ class TrainClassifier:
 
         checkpoint = torch.load(self.checkpoint_path, map_location=device, weights_only=True)
         classifier.load_state_dict(checkpoint["model"])
-        evaluator.evaluate_example(test_data)
         self.plot_losses(training_loss, validation_loss)
         return classifier
 

@@ -23,7 +23,7 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 # Your training command, e.g.:
 # uv run python train.py
 
-generator=gru_h200_l2_r001_e200_b32_d0.0001_Dr0.3
+generator=gru_h200_l2_r0005_e200_b32_d0.0001_Dr0.2
 
 mkdir -p results
 : > results/classifier_guided_models-trained.txt

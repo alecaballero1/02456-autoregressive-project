@@ -1,0 +1,18 @@
+Training on cuda
+Epoch 0, training loss: 0.4222374666644988, validation loss: 0.2121558936460801, duration: 3.33s
+Epoch 10, training loss: 0.2740050780750839, validation loss: 0.1592904148788109, duration: 2.96s
+Early stopping at epoch 18. Best validation loss: 0.1583
+Training on cuda
+Epoch 0, training loss: 0.5110256245296992, validation loss: 0.26750700000761035, duration: 3.20s
+Epoch 10, training loss: 0.22500327450505803, validation loss: 0.1416772815479391, duration: 2.95s
+Epoch 20, training loss: 0.22403449581356977, validation loss: 0.13912559425395946, duration: 2.97s
+Early stopping at epoch 28. Best validation loss: 0.1390
+Training on cuda
+Epoch 0, training loss: 0.3859420919537395, validation loss: 0.20121155149754377, duration: 3.16s
+Epoch 10, training loss: 0.22542015343123162, validation loss: 0.14113777998028726, duration: 2.95s
+Early stopping at epoch 20. Best validation loss: 0.1411
+
+ORDER:
+200 32 0.001 0.3
+200 32 0.0005 0.2
+200 32 0.001 0.2
