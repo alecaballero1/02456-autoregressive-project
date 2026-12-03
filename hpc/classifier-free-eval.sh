@@ -24,15 +24,18 @@ set -e
 source hpc/env.sh
 
 family=AcyP # "AcyP", "HPr", "HU"
-guidance_strength=1
-lambda_label=$(printf '%g' "$guidance_strength")
+guidance_strengths=(0 0.5 2)
 
 while read -r model; do
-    uv run python -m protgen.generation.classifier_free_generate \
-        --generator "$model" \
-        --target-family "$family" --guidance-strength "$guidance_strength"
-    uv run --group eval python eval/eval.py \
-        --samples "results/sequences/classifier_free/${model}_${family}_lambda${lambda_label}.csv" --fold
+    for guidance_strength in "${guidance_strengths[@]}"; do
+        lambda_label=$(printf '%g' "$guidance_strength")
+
+        uv run python -m protgen.generation.classifier_free_generate \
+            --generator "$model" \
+            --target-family "$family" --guidance-strength "$guidance_strength"
+        uv run --group eval python eval/eval.py \
+            --samples "results/sequences/classifier_free/${model}_${family}_lambda${lambda_label}.csv" --fold
+    done
 done < results/classifier_free_models-trained.txt
 exit 0
 

@@ -1,3 +1,1 @@
 classifier_gru_r001_e200_Dr0.3_b32
-classifier_gru_r0005_e200_Dr0.2_b32
-classifier_gru_r001_e200_Dr0.2_b32
