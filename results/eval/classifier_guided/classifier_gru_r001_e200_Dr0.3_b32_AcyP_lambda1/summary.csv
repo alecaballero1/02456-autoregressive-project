@@ -1,0 +1,2 @@
+setting,n,frac_valid,frac_unique,nearest_identity_median,mean_plddt
+classifier_gru_r001_e200_Dr0.3_b32_AcyP_lambda1,256.0,1.0,1.0,0.5247524752475248,84.01907083392143
