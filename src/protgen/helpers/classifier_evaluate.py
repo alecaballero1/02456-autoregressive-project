@@ -4,6 +4,8 @@ import argparse
 
 import torch
 from torch.utils.data import DataLoader
+import matplotlib.pyplot as plt
+
 
 from protgen.data import IGNORE_INDEX, ProteinDataset
 from protgen.helpers.classifier_constants import BATCH_SIZE
@@ -63,7 +65,6 @@ if __name__ == "__main__":
     # Call evaluator on test set - used for the percentage evaluation that's required. 
     parser = argparse.ArgumentParser()
     parser.add_argument("--classifier", required=True)
-    parser.add_argument("--percentages", type=int, nargs="+", default=[10, 25, 50, 75, 100])
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -83,7 +84,17 @@ if __name__ == "__main__":
     loader = DataLoader(test_data, batch_size=BATCH_SIZE, shuffle=False)
     loss_function = torch.nn.CrossEntropyLoss(ignore_index=IGNORE_INDEX, reduction="none")
     evaluator = EvaluateClassifier(model, loss_function, device)
-    loss, accuracies = evaluator.evaluate(loader, args.percentages)
+    percentages = range(10, 101, 5)
+    loss, accuracies = evaluator.evaluate(loader, percentages)
+
+    # Plot performance
+    plt.figure()
+    plt.plot(accuracies.keys(), accuracies.values(), 'r')
+    plt.legend()
+    plt.xlabel('Pct')
+    plt.ylabel('Accuracy (pct classified correctly)')
+    plt.savefig("classifier_accuracy_on_partial_proteins.png")
+    plt.show()
 
     print(f"Test loss: {loss:.4f}")
     for percentage, accuracy in accuracies.items():

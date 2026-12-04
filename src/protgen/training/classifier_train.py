@@ -11,6 +11,8 @@ import numpy as np
 import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
+import matplotlib.pyplot as plt
+
 
 from protgen.data import IGNORE_INDEX, ProteinDataset
 from protgen.helpers.one_hot_encoding import one_hot_encode_sequence
@@ -150,8 +152,6 @@ class TrainClassifier:
         return classifier
 
     def plot_losses(self, training_loss, validation_loss):
-        import matplotlib.pyplot as plt
-
         # Plot training and validation loss
         epoch = np.arange(len(training_loss))
         plt.figure()

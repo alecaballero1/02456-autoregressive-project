@@ -8,6 +8,7 @@ import csv
 import torch
 from torch import nn, optim
 from torch.utils.data import DataLoader
+import matplotlib.pyplot as plt
 
 from protgen.helpers.conditioned_gru_constants import (
     CHECKPOINT_DIR,
@@ -233,8 +234,6 @@ class TrainConditionedGru:
         return model
 
     def plot_losses(self, training_loss, validation_loss):
-        import matplotlib.pyplot as plt
-
         # Plot training and validation loss
         epoch = range(1, len(training_loss) + 1)
         plt.figure()
